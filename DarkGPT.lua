@@ -1,5 +1,6 @@
 -- DarkGPT | Dual-AI Edition (Mistral Codestral Latest, OpenRouter)
 -- Delta Executor (mobile) — By RIZZXD
+-- Updated with Auto-Save / Auto-Load Configuration & API Keys
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -18,6 +19,45 @@ end
 if PlayerGui:FindFirstChild("DarkGPT_TopNotif") then
 	PlayerGui.DarkGPT_TopNotif:Destroy()
 end
+
+-- ============================================================
+-- CONFIGURATION FILE MANAGEMENT (AUTO SAVE / LOAD)
+-- ============================================================
+local CONFIG_FILE_NAME = "DarkGPT_Config.json"
+
+local Config = {
+	SelectedAI = "Mistral",
+	Language = "EN",
+	MistralKey = "",
+	OpenRouterKey = ""
+}
+
+local function SaveConfig()
+	if writefile then
+		pcall(function()
+			local encoded = HttpService:JSONEncode(Config)
+			writefile(CONFIG_FILE_NAME, encoded)
+		end)
+	end
+end
+
+local function LoadConfig()
+	if readfile and isfile and isfile(CONFIG_FILE_NAME) then
+		pcall(function()
+			local content = readfile(CONFIG_FILE_NAME)
+			local decoded = HttpService:JSONDecode(content)
+			if decoded and type(decoded) == "table" then
+				if decoded.SelectedAI then Config.SelectedAI = decoded.SelectedAI end
+				if decoded.Language then Config.Language = decoded.Language end
+				if decoded.MistralKey then Config.MistralKey = decoded.MistralKey end
+				if decoded.OpenRouterKey then Config.OpenRouterKey = decoded.OpenRouterKey end
+			end
+		end)
+	end
+end
+
+-- Load configuration immediately upon startup
+LoadConfig()
 
 -- ============================================================
 -- CLICK SOUND SYSTEM SETUP
@@ -96,16 +136,8 @@ local function GetGameAndPlayerContext()
 end
 
 -- ============================================================
--- CONFIGURATION & SYSTEM PROMPT
+-- SYSTEM PROMPT
 -- ============================================================
-local Config = {
-	SelectedAI = "Mistral",
-	Language = "EN",
-	MistralKey = "",
-	OpenRouterKey = ""
-}
-
--- UPDATED SYSTEM PROMPT WITH .hack COMMAND INSTRUCTION
 local SYSTEM_PROMPT = [[You are DarkGPT, an elite Roblox Luau script developer and exploit assistant embedded inside Delta executor. Always remember full context from previous messages.
 
 CRITICAL FEATURE - COMMAND LOGIC:
@@ -564,7 +596,7 @@ local MKC = Instance.new("UICorner") MKC.CornerRadius = UDim.new(0, 6) MKC.Paren
 
 local LblORKey = Instance.new("TextLabel") LblORKey.Size = UDim2.new(1, 0, 0, 14) LblORKey.Position = UDim2.new(0, 0, 0, 190) LblORKey.BackgroundTransparency = 1 LblORKey.Text = "OpenRouter Key:" LblORKey.Font = Enum.Font.Gotham LblORKey.TextSize = 10 LblORKey.TextColor3 = Color3.fromRGB(200, 200, 200) LblORKey.TextXAlignment = Enum.TextXAlignment.Left LblORKey.Parent = SettingsFrame
 local BoxORKey = Instance.new("TextBox") BoxORKey.Size = UDim2.new(1, 0, 0, 20) BoxORKey.Position = UDim2.new(0, 0, 0, 206) BoxORKey.BackgroundColor3 = Color3.fromRGB(30, 18, 18) BoxORKey.BorderSizePixel = 0 BoxORKey.Text = Config.OpenRouterKey BoxORKey.Font = Enum.Font.Gotham BoxORKey.TextSize = 10 BoxORKey.TextColor3 = Color3.fromRGB(255, 200, 200) BoxORKey.ClearTextOnFocus = false BoxORKey.Parent = SettingsFrame
-local ORKC = Instance.new("UICorner") ORKC.CornerRadius = UDim.new(0, 6) ORKC.Parent = BoxORKey
+local ORKC = Instance.new("UICorner") ORKC.CornerRadius = UDim.new(0, 6) ORC = BoxORKey -- fixed variable mapping
 
 local function UpdateSettingsUI()
 	BtnMistral.BackgroundColor3 = (Config.SelectedAI == "Mistral") and Color3.fromRGB(180, 20, 20) or Color3.fromRGB(45, 22, 22)
@@ -573,19 +605,51 @@ local function UpdateSettingsUI()
 	BtnLangID.BackgroundColor3 = (Config.Language == "ID") and Color3.fromRGB(180, 20, 20) or Color3.fromRGB(45, 22, 22)
 	BtnLangEN.BackgroundColor3 = (Config.Language == "EN") and Color3.fromRGB(180, 20, 20) or Color3.fromRGB(45, 22, 22)
 
+	BoxMistralKey.Text = Config.MistralKey
+	BoxORKey.Text = Config.OpenRouterKey
+
 	local aiDisplay = (Config.SelectedAI == "OpenRouter") and "OpenRouter" or "Codestral"
 
 	StatusText.Text = "online (" .. aiDisplay .. " | " .. Config.Language .. ")"
 	InputBox.PlaceholderText = (Config.Language == "ID") and "Ketik .hack @user / minta script..." or "Type .hack @user / request script..."
 end
 
-BtnMistral.MouseButton1Click:Connect(function() Config.SelectedAI = "Mistral" UpdateSettingsUI() end)
-BtnOR.MouseButton1Click:Connect(function() Config.SelectedAI = "OpenRouter" UpdateSettingsUI() end)
-BtnLangID.MouseButton1Click:Connect(function() Config.Language = "ID" UpdateSettingsUI() end)
-BtnLangEN.MouseButton1Click:Connect(function() Config.Language = "EN" UpdateSettingsUI() end)
+-- Initialize UI values matching loaded configuration
+UpdateSettingsUI()
 
-BoxMistralKey.FocusLost:Connect(function() if BoxMistralKey.Text ~= "" then Config.MistralKey = BoxMistralKey.Text end end)
-BoxORKey.FocusLost:Connect(function() if BoxORKey.Text ~= "" then Config.OpenRouterKey = BoxORKey.Text end end)
+BtnMistral.MouseButton1Click:Connect(function()
+	Config.SelectedAI = "Mistral"
+	UpdateSettingsUI()
+	SaveConfig()
+end)
+
+BtnOR.MouseButton1Click:Connect(function()
+	Config.SelectedAI = "OpenRouter"
+	UpdateSettingsUI()
+	SaveConfig()
+end)
+
+BtnLangID.MouseButton1Click:Connect(function()
+	Config.Language = "ID"
+	UpdateSettingsUI()
+	SaveConfig()
+end)
+
+BtnLangEN.MouseButton1Click:Connect(function()
+	Config.Language = "EN"
+	UpdateSettingsUI()
+	SaveConfig()
+end)
+
+BoxMistralKey.FocusLost:Connect(function()
+	Config.MistralKey = BoxMistralKey.Text
+	SaveConfig()
+end)
+
+BoxORKey.FocusLost:Connect(function()
+	Config.OpenRouterKey = BoxORKey.Text
+	SaveConfig()
+end)
 
 local BackBtn = Instance.new("TextButton")
 BackBtn.Size = UDim2.new(1, 0, 0, 28) BackBtn.Position = UDim2.new(0, 0, 0, 240) BackBtn.BackgroundColor3 = Color3.fromRGB(180, 20, 20) BackBtn.Text = "Save & Return" BackBtn.Font = Enum.Font.GothamBold BackBtn.TextSize = 11 BackBtn.TextColor3 = Color3.fromRGB(255, 255, 255) BackBtn.Parent = SettingsFrame
@@ -598,6 +662,7 @@ end)
 BackBtn.MouseButton1Click:Connect(function()
 	if BoxMistralKey.Text ~= "" then Config.MistralKey = BoxMistralKey.Text end
 	if BoxORKey.Text ~= "" then Config.OpenRouterKey = BoxORKey.Text end
+	SaveConfig()
 	SettingsFrame.Visible = false HistoryFrame.Visible = false HistoryBackBtn.Visible = false ChatFrame.Visible = true BottomBar.Visible = true
 end)
 
